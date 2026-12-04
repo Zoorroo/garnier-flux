@@ -1,0 +1,123 @@
+{
+  "name": "Garnier — Demande de devis → CRM → facture",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "garnier-demande",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000001",
+      "name": "Formulaire du site",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "garnier-demande"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.GARNIER_APP_URL}}/api/webhooks/demandes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-garnier-secret", "value": "={{$env.GARNIER_WEBHOOK_SECRET}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000002",
+      "name": "Créer la demande",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.qualification.pieces_manquantes.length }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000003",
+      "name": "Pièce manquante ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "devis@garnier-plomberie.fr",
+        "toEmail": "marc.garnier@garnier-plomberie.fr",
+        "subject": "Demande incomplète — {{$json.id}}",
+        "text": "Une pièce manque ({{$json.qualification.pieces_manquantes}}). Ouvrir l'affaire : {{$env.GARNIER_APP_URL}}/affaires/{{$json.id}}\nRien n'est envoyé au client.",
+        "options": {}
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000004",
+      "name": "Demander la pièce",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1020, 180],
+      "notes": "Notifies the artisan only. Customer mail stays inside the app, after validation."
+    },
+    {
+      "parameters": {
+        "fromEmail": "devis@garnier-plomberie.fr",
+        "toEmail": "marc.garnier@garnier-plomberie.fr",
+        "subject": "Brouillon à valider — {{$json.id}}",
+        "text": "Un brouillon est prêt. Valider dans l'application : {{$env.GARNIER_APP_URL}}/affaires/{{$json.id}}\nAucun e-mail client n'est parti.",
+        "options": {}
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000005",
+      "name": "Prévenir Marc",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1020, 420],
+      "notes": "Human validation happens in Garnier Flux. Do not send the quote from n8n."
+    },
+    {
+      "parameters": {
+        "content": "## Déjà dans l'application\nSignature (/devis/:token), facture d'acompte PDF, créneau au planning, relances J+3 et J+7 (GET /api/cron/relances).\nGarde-fou : rien ne part au client sans le clic « Valider et envoyer ».",
+        "height": 220,
+        "width": 360
+      },
+      "id": "8f0a1c10-1111-4000-8000-000000000006",
+      "name": "Garde-fous",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1280, 260]
+    }
+  ],
+  "connections": {
+    "Formulaire du site": {
+      "main": [[{ "node": "Créer la demande", "type": "main", "index": 0 }]]
+    },
+    "Créer la demande": {
+      "main": [[{ "node": "Pièce manquante ?", "type": "main", "index": 0 }]]
+    },
+    "Pièce manquante ?": {
+      "main": [
+        [{ "node": "Demander la pièce", "type": "main", "index": 0 }],
+        [{ "node": "Prévenir Marc", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": { "executionOrder": "v1" },
+  "staticData": null,
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
